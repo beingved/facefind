@@ -1,0 +1,11 @@
+# torch / torchvision: install the CPU build first (see Dockerfile or README)
+facenet-pytorch==2.6.0  # install with --no-deps: its pins are older than the torch we use
+numpy>=1.26
+pillow>=10.0
+requests>=2.31
+tqdm>=4.66
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+scikit-learn>=1.4  # evaluation only
+pytest>=8.0        # tests only
