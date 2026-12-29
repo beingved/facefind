@@ -47,13 +47,53 @@ export class Engine {
   async analyse(img) {
     await this.loadModels();
     const t0 = performance.now();
-    const boxes = this.detector.detect(img).detections.map((d) => d.boundingBox)
-      .map((b) => [b.originX, b.originY, b.originX + b.width, b.originY + b.height])
-      .sort((a, b) => a[0] - b[0]);
+    const boxes = this.detectAll(img).sort((a, b) => a[0] - b[0]);
     const t1 = performance.now();
     const faces = [];
     for (const box of boxes) faces.push({ box, embedding: await this.embed(img, box), crop: cropURL(img, box, 1.5, 224) });
     return { faces, timings: { detect: t1 - t0, embed: performance.now() - t1 } };
+  }
+
+  // BlazeFace looks at a 128 x 128 copy of whatever it is given, so small faces in a group photo vanish.
+  // Run it on the whole photo and on overlapping tiles at two zoom levels, then merge the boxes.
+  detectAll(img) {
+    const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+    const found = [];
+    const run = (sx, sy, size) => {
+      const c = document.createElement("canvas");
+      const side = Math.min(size, 640);
+      c.width = c.height = side;
+      const g = c.getContext("2d");
+      g.fillStyle = "#000";
+      g.fillRect(0, 0, side, side);
+      g.drawImage(img, sx, sy, size, size, 0, 0, side, side);
+      const k = size / side;
+      for (const d of this.detector.detect(c).detections) {
+        const b = d.boundingBox;
+        const box = [sx + b.originX * k, sy + b.originY * k, sx + (b.originX + b.width) * k, sy + (b.originY + b.height) * k];
+        // A face cut by an inner tile edge is only part of a face; the neighbouring tile sees it whole.
+        const m = 0.02 * size;
+        const cut = (box[0] < sx + m && sx > 0) || (box[1] < sy + m && sy > 0) ||
+          (box[2] > sx + size - m && sx + size < W) || (box[3] > sy + size - m && sy + size < H);
+        if (!cut) found.push({ box, score: d.categories[0].score });
+      }
+    };
+    const full = Math.max(W, H);
+    run((W - full) / 2, (H - full) / 2, full); // whole photo, padded to a square
+    for (const frac of [0.5, 0.25]) {
+      const size = Math.round(Math.min(W, H) * frac * (W === H ? 1 : 1.0));
+      if (size < 120) break;
+      const step = size / 2;
+      for (let y = 0; y + size <= H + 1; y += step)
+        for (let x = 0; x + size <= W + 1; x += step) run(Math.min(x, W - size), Math.min(y, H - size), size);
+    }
+    // Merge: keep the most confident box and drop others that overlap it.
+    found.sort((a, b) => b.score - a.score);
+    const keep = [];
+    for (const f of found) {
+      if (keep.every((k) => overlap(k.box, f.box) < 0.4)) keep.push(f);
+    }
+    return keep.map((k) => k.box);
   }
 
   async embed(img, box) {
@@ -110,6 +150,13 @@ export class Engine {
 }
 
 // ------------------------------------------------------------------ helpers
+// Intersection over the smaller box, so a box inside another counts as the same face.
+function overlap(a, b) {
+  const iw = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]));
+  const ih = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  const area = (r) => (r[2] - r[0]) * (r[3] - r[1]);
+  return (iw * ih) / Math.min(area(a), area(b));
+}
 function dot(A, o, q, d) {
   let s = 0;
   for (let j = 0; j < d; j++) s += A[o + j] * q[j];

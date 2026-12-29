@@ -33,7 +33,7 @@ All of it runs on CPU with no GPU and no external API. The interface is hand-bui
 
 | Stage | How |
 |---|---|
-| Detection | MediaPipe **BlazeFace** (WebAssembly), faces kept above 0.7 confidence |
+| Detection | MediaPipe **BlazeFace** (WebAssembly) on the whole photo plus overlapping zoomed-in tiles, so small faces in group photos are found too; boxes merged, faces kept above 0.7 confidence |
 | Embedding | FaceNet VGGFace2 exported to **ONNX**, run with **ONNX Runtime Web**. Weights are stored as float16 and cast to float32 at load: half the download (47 MB), same results (cosine 0.9999994 vs PyTorch) |
 | Search | IVF over 106 spherical k-means clusters, float16 embeddings, in plain JavaScript |
 | Gallery | Built by `scripts/build_web_gallery.py` with the *same* detector, crop and model, so the browser and the gallery agree (cosine 0.997 to 0.9999 on the held-out samples) |
