@@ -1,9 +1,18 @@
 # FaceFind: face retrieval on CPU
 
 Upload a photo, solo or group. FaceFind detects every face and finds the closest people in a gallery of
-public photos (LFW: ~11,000 photos of 5,749 people), in well under a second on a plain CPU.
+public photos (LFW: 11,442 photos of 5,749 people).
 
-**Live demo:** coming soon. Until then it runs locally with Docker (see below).
+**Live demo: [beingved.github.io/facefind](https://beingved.github.io/facefind/)**. It runs entirely in your browser: face detection,
+the FaceNet model and the search all happen on your device, so photos never leave it.
+
+[![FaceFind results for a sample photo](assets/demo.png)](https://beingved.github.io/facefind/)
+
+| Recall@1 | Recall@5 | ROC AUC | True-accept rate at 0.1% false accepts |
+|---|---|---|---|
+| **96.1%** | 98.6% | 0.9986 | 94.7% |
+
+Leave-one-out over 7,373 queries on LFW. Full tables in [`results/BENCHMARKS.md`](results/BENCHMARKS.md).
 
 
 ## What it does
@@ -18,18 +27,44 @@ public photos (LFW: ~11,000 photos of 5,749 people), in well under a second on a
 
 All of it runs on CPU with no GPU and no external API. The interface is hand-built HTML, CSS and JavaScript on top of a small FastAPI backend (`/api/docs` lists the endpoints). Uploaded photos are handled in memory and never written to disk.
 
+## Two versions
+
+**Browser demo (`docs/`, live on GitHub Pages).** No server at all:
+
+| Stage | How |
+|---|---|
+| Detection | MediaPipe **BlazeFace** (WebAssembly), faces kept above 0.7 confidence |
+| Embedding | FaceNet VGGFace2 exported to **ONNX**, run with **ONNX Runtime Web**. Weights are stored as float16 and cast to float32 at load: half the download (47 MB), same results (cosine 0.9999994 vs PyTorch) |
+| Search | IVF over 106 spherical k-means clusters, float16 embeddings, in plain JavaScript |
+| Gallery | Built by `scripts/build_web_gallery.py` with the *same* detector, crop and model, so the browser and the gallery agree (cosine 0.997 to 0.9999 on the held-out samples) |
+
+The sample photos are held out of the gallery, so a match is always a different photo of the same person.
+They come with precomputed embeddings and work instantly; the models (about 75 MB) load only when you upload a photo.
+
+**Python version (`src/`, `server/`, `web/`).** MTCNN + FaceNet with a FastAPI backend, two backbones
+(VGGFace2 and CASIA-WebFace) and `scripts/evaluate.py` for accuracy, calibration and speed benchmarks.
+
 ## Results
 
-`scripts/evaluate.py` measures:
+Measured by `scripts/build_web_gallery.py` on the browser pipeline:
 
-* **Retrieval accuracy:** leave-one-out Recall@1, Recall@5 and mAP over every gallery photo whose person has 2+ photos.
-* **Verification:** ROC AUC and true-accept rate at 1% and 0.1% false-accept rate (genuine pairs vs 300k impostor pairs). This sets the app's default threshold.
-* **Speed:** exact vs clustered search time and Recall@10 at the real gallery size, and at 100k vectors.
-  It also times the original prototype, which re-read every embedding file from disk on each query.
-
-Running it writes the full tables to `results/BENCHMARKS.md`, and the app shows them in its **Benchmarks** tab. Benchmark numbers on the full LFW gallery are being added.
+* **Retrieval:** leave-one-out over every photo whose person has 2+ photos (7,373 queries): Recall@1 96.1%, Recall@5 98.6%, mAP 0.727.
+* **Verification:** 27,574 same-person pairs vs 999,489 different-person pairs: ROC AUC 0.9986. The match threshold (0.554) is set at a 0.1% false-accept rate, where 94.7% of same-person pairs pass.
+* **Clustered search:** searching 16 of 106 clusters returns the same top match as exact search 97.2% of the time.
+* **Detection:** BlazeFace found a face in all 11,442 gallery photos.
 
 ## Run locally
+
+Browser version:
+
+```bash
+pip install torch torchvision facenet-pytorch mediapipe scikit-learn tqdm onnx
+python scripts/build_web_gallery.py --download --out docs/gallery   # ~30 min on a laptop CPU
+python scripts/export_onnx.py                                       # writes facenet.onnx; move it to docs/models/
+python -m http.server -d docs 8000                                  # open http://localhost:8000
+```
+
+Python version:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate          # Windows: .venv\Scripts\activate
@@ -48,6 +83,7 @@ Or with Docker: `docker build -t facefind . && docker run -p 7860:7860 facefind`
 ## Project layout
 
 ```
+docs/                      browser demo served by GitHub Pages (engine.js: detection, embedding, IVF search)
 server/main.py             FastAPI app: JSON API + serves the web interface
 web/                       hand-built interface (HTML, CSS, vanilla JS, no build step)
 src/facesearch/
@@ -58,13 +94,15 @@ src/facesearch/
 scripts/
   build_gallery.py         LFW -> thumbnails + one index per backbone
   evaluate.py              accuracy, calibration and speed benchmarks
+  build_web_gallery.py     gallery + benchmarks for the browser demo
+  export_onnx.py           FaceNet -> ONNX with float16 weights
 tests/test_index.py        IVF correctness (matches exact search when probing all clusters)
 ```
 
 ## Responsible use
 
 This is a portfolio demo. The gallery has only LFW, a public research dataset of news photos of public figures.
-Uploaded images are never stored. Face recognition can be misused, so don't upload photos of people without their consent.
+In the browser demo, uploaded images never leave your device. Face recognition can be misused, so don't upload photos of people without their consent.
 FaceNet models have known accuracy gaps across demographic groups, and LFW is not demographically balanced.
 
 ## Credits

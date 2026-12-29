@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FaceFind: face retrieval on a CPU</title>
+<meta name="description" content="Upload a photo and FaceFind finds every face and the closest people in a gallery of public photos, running on a plain CPU.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 11V4h7M21 4h7v7M28 21v7h-7M11 28H4v-7' fill='none' stroke='%232747D9' stroke-width='3.5'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#demo">Skip to the demo</a>
+
+<header class="bar">
+  <a class="wordmark" href="#top" aria-label="FaceFind home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 11V4h7M21 4h7v7M28 21v7h-7M11 28H4v-7"/></svg>
+    FaceFind
+  </a>
+  <nav aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#bench">Benchmarks</a>
+    <a href="https://github.com/beingved/facefind" rel="noopener">Code</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <h1 id="headline">Find a face among thousands of photos.</h1>
+    <p class="lede" id="lede">Drop in a photo of one person or a group. FaceFind locates every face and finds the
+      closest public figures in the LFW research gallery. Everything runs on your device: your photo never leaves this page.</p>
+  </section>
+
+  <section id="demo" class="table" aria-label="Face search">
+    <div class="stage" id="stage">
+      <label class="drop" id="drop" for="file">
+        <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/bmp">
+        <span class="drop-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M6 17V6h11M31 6h11v11M42 31v11H31M17 42H6V31"/></svg></span>
+        <span class="drop-title">Drop a photo here</span>
+        <span class="drop-sub">or <u>choose a file</u>, or paste one. JPG, PNG or WebP up to 10 MB.</span>
+      </label>
+      <figure class="frame" id="frame" hidden>
+        <div class="frame-inner" id="frameInner">
+          <img id="photo" alt="Your photo with each detected face marked">
+          <svg id="overlay" class="overlay" aria-hidden="true"></svg>
+          <div class="scan" id="scan" hidden></div>
+        </div>
+        <figcaption>
+          <span id="frameNote"></span>
+          <button class="link" id="reset" type="button">Search another photo</button>
+        </figcaption>
+      </figure>
+    </div>
+
+    <aside class="panel">
+      <div id="intro">
+        <h2 class="panel-title">No photo handy? Try one of these.</h2>
+        <p class="note">These photos were kept out of the gallery, so a match means FaceFind recognised a
+          different photo of the same person.</p>
+        <div class="samples" id="samples"></div>
+        <button class="link" id="shuffle" type="button">Show other faces</button>
+      </div>
+
+      <div id="summary" hidden>
+        <p class="summary" id="summaryText" aria-live="polite"></p>
+        <div class="timing" id="timing"></div>
+        <ul class="timing-legend" id="timingLegend"></ul>
+      </div>
+
+      <p class="error" id="error" role="alert" hidden></p>
+
+      <details class="settings">
+        <summary>Search settings</summary>
+        <div class="field" hidden>
+          <label for="backbone">Face model</label>
+          <select id="backbone"></select>
+        </div>
+        <div class="field">
+          <label for="threshold">Match threshold <output id="thresholdOut"></output></label>
+          <input type="range" id="threshold" min="0" max="1" step="0.01">
+          <p class="hint" id="thresholdHint"></p>
+        </div>
+        <div class="field">
+          <label for="topk">People per face <output id="topkOut">5</output></label>
+          <input type="range" id="topk" min="1" max="8" step="1" value="5">
+        </div>
+        <div class="field check">
+          <input type="checkbox" id="exact">
+          <label for="exact">Compare against every photo</label>
+        </div>
+        <div class="field" id="nprobeField">
+          <label for="nprobe">Clusters to search <output id="nprobeOut">16</output></label>
+          <input type="range" id="nprobe" min="1" max="64" step="1" value="16">
+          <p class="hint">Fewer clusters is faster; more finds closer matches.</p>
+        </div>
+      </details>
+    </aside>
+  </section>
+
+  <section class="results" id="results" aria-label="Matches for each face"></section>
+
+  <section class="how" id="how">
+    <h2>How a photo becomes a match</h2>
+    <ol class="steps">
+      <li><h3>Find the faces</h3><p>MediaPipe's BlazeFace detector finds every face, and each one is cropped to
+        160 × 160 pixels.</p></li>
+      <li><h3>Turn each face into numbers</h3><p>FaceNet (InceptionResNetV1) maps a crop to 512 numbers. Photos of
+        the same person land close together, so cosine similarity measures how alike two faces are. The model runs in your browser with ONNX Runtime Web.</p></li>
+      <li><h3>Search the gallery</h3><p>The gallery is grouped into k-means clusters ahead of time and stored cluster
+        by cluster. A search checks the cluster centres first, then only the faces in the closest clusters.</p></li>
+      <li><h3>Group by person</h3><p>Hits are grouped so each person appears once, with their best-matching photo.
+        The match threshold is calibrated so only about 1 in 1,000 pairs of different people pass it.</p></li>
+    </ol>
+  </section>
+
+  <section class="bench" id="bench">
+    <h2>How well it works</h2>
+    <div id="benchBody"><p class="note">Benchmarks appear here once the gallery has been built and evaluated.</p></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Built by <strong>Vedansh Parashar</strong>.
+    <a href="https://github.com/beingved/facefind" rel="noopener">Source code</a>
+    <a href="https://linkedin.com/in/vedansh-parashar-93a6652a9" rel="noopener">LinkedIn</a></p>
+  <p class="note">Gallery: <a id="sourceLink" href="https://vis-www.cs.umass.edu/lfw/" rel="noopener">Labeled Faces in the Wild</a>,
+    a public research dataset. Photos you upload are processed on your device and never sent anywhere. Please only upload photos
+    of people who agreed to it.</p>
+</footer>
+
+<template id="faceTpl">
+  <article class="face">
+    <div class="probe"><img alt=""><span class="probe-tag"></span></div>
+    <div class="face-body">
+      <p class="face-none" hidden>Nobody in the gallery passes the match threshold. These are the closest lookalikes.</p>
+      <ol class="strip"></ol>
+    </div>
+  </article>
+</template>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

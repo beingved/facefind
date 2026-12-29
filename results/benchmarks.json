@@ -1,0 +1,24 @@
+{
+  "faces": 11442,
+  "people": 5749,
+  "photos_without_face": 0,
+  "queries": 7373,
+  "recall_at_1": 0.9609385596093856,
+  "recall_at_5": 0.9857588498575885,
+  "mAP": 0.7266978008430874,
+  "roc_auc": 0.9985742721421196,
+  "threshold_far_0_1pct": 0.5537571310997009,
+  "tar_at_far_0_1pct": 0.9474504968448538,
+  "genuine_pairs": 27574,
+  "impostor_pairs": 999489,
+  "ivf_clusters": 106,
+  "ivf_top1_recall": {
+    "4": 0.874,
+    "8": 0.933,
+    "16": 0.972
+  },
+  "python_detect_ms": 2.7222500066272914,
+  "python_embed_ms": 9.485309375122597,
+  "build_minutes": 2.8331472436587015,
+  "crop_scale": 1.2
+}
