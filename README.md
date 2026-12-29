@@ -1,21 +1,9 @@
----
-title: FaceFind
-emoji: 🔎
-colorFrom: blue
-colorTo: indigo
-sdk: docker
-app_port: 7860
-pinned: false
-license: mit
-short_description: CPU face retrieval with MTCNN, FaceNet and a clustered index
----
-
 # FaceFind: face retrieval on CPU
 
 Upload a photo, solo or group. FaceFind detects every face and finds the closest people in a gallery of
 public photos (LFW: ~11,000 photos of 5,749 people), in well under a second on a plain CPU.
 
-**Live demo:** [huggingface.co/spaces/BeingVed/FaceFind](https://huggingface.co/spaces/BeingVed/FaceFind) (free CPU, so the first visit after a quiet spell can take a minute to wake up)
+**Live demo:** coming soon. Until then it runs locally with Docker (see below).
 
 <!-- Add a screenshot of the live app: assets/screenshot.png -->
 
