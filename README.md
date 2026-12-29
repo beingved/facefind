@@ -5,7 +5,6 @@ public photos (LFW: ~11,000 photos of 5,749 people), in well under a second on a
 
 **Live demo:** coming soon. Until then it runs locally with Docker (see below).
 
-<!-- Add a screenshot of the live app: assets/screenshot.png -->
 
 ## What it does
 
@@ -28,7 +27,7 @@ All of it runs on CPU with no GPU and no external API. The interface is hand-bui
 * **Speed:** exact vs clustered search time and Recall@10 at the real gallery size, and at 100k vectors.
   It also times the original prototype, which re-read every embedding file from disk on each query.
 
-The full tables are in [`results/BENCHMARKS.md`](results/BENCHMARKS.md) and in the app's **Benchmarks** tab.
+Running it writes the full tables to `results/BENCHMARKS.md`, and the app shows them in its **Benchmarks** tab. Benchmark numbers on the full LFW gallery are being added.
 
 ## Run locally
 
